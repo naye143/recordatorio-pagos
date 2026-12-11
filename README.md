@@ -2,14 +2,15 @@
 
 App para el celu (se instala desde el navegador) para recordar pagos en tres pestañas: **Casa**, **Edificio** (pagar la luz de los inquilinos y pasarle el comprobante a papá) y **Para papá** (pasarle los PDF del colegio y las expensas, o anotar si se venció y lo pagaste vos).
 
-Los datos y los PDFs se guardan en Supabase, con reglas para que cada cuenta vea solo lo suyo. Este repositorio no tiene datos personales.
+Los datos y los PDFs se guardan en Firebase (Firestore, plan gratis Spark), con reglas para que cada cuenta vea solo lo suyo. Los PDFs se guardan en partes dentro de Firestore, así no hace falta el plan pago de Storage (máximo 8 MB por archivo). Este repositorio no tiene datos personales.
 
 ## Puesta en marcha
 
-1. Crear un proyecto gratis en Supabase.
-2. En **SQL Editor**, pegar y correr `supabase-setup.sql`.
-3. Copiar la **Project URL** y la clave pública (**anon / publishable**) en `config.js`.
-4. En **Authentication > URL Configuration**, poner la dirección de la app como *Site URL*.
-5. Publicar con GitHub Pages (rama `main`, carpeta raíz).
+1. Crear un proyecto en la consola de Firebase y agregarle una **app web**.
+2. **Authentication > Sign-in method**: activar **Correo electrónico/contraseña**.
+3. **Firestore Database**: crear la base (modo producción) y en **Reglas** pegar `firestore.rules`.
+4. **Authentication > Settings > Authorized domains**: agregar `naye143.github.io`.
+5. Copiar la configuración de la app web en `config.js`.
+6. Publicar con GitHub Pages (rama `main`, carpeta raíz).
 
-`vendor/supabase.js` es supabase-js 2.119.2 (licencia MIT, ver `vendor/supabase-LICENSE.txt`).
+`vendor/` tiene el SDK de Firebase 12.19.0 (licencia Apache-2.0).

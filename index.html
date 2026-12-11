@@ -76,13 +76,15 @@ textarea{min-height:140px}
 <button class="fab" id="add">+ Agregar</button>
 <div id="md" role="dialog" aria-modal="true"><div class="box" id="box"></div></div>
 <div id="toast" role="status"></div>
-<script src="vendor/supabase.js"></script>
+<script src="vendor/firebase-app-compat.js"></script>
+<script src="vendor/firebase-auth-compat.js"></script>
+<script src="vendor/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script id="main">
 {
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let S={v:1,items:[],recs:{}};let sb=null,user=null,ready=false;
+let S={v:1,items:[],recs:{}};let fs=null,au=null,user=null,ready=false;
 S.items=S.items||[];S.recs=S.recs||{};
 const TABS={casa:'Casa',edi:'Edificio',papa:'Para papá'};
 const SUG={casa:['Luz','Gas','Agua','Internet','ABL'],edi:['Luz depto ','Luz local '],papa:['Cuota del colegio','Expensas del puesto']};
@@ -225,14 +227,17 @@ function msgPapa(){
   return l.join('\n');
 }
 
-/* nube (Supabase) */
-let sync='',pushT=null,lastRemote=null;
-const CFG=()=>{let c=window.PAGOS_CONFIG||{};if(!c.url||!c.key){try{c=JSON.parse(localStorage.getItem('rp_cfg'))||c}catch(e){}}return c};
-const cacheKey=()=>'rp_data_'+(user?user.id:'x');
+/* nube (Firebase) */
+let sync='',pushT=null;
+const CFG=()=>{let c=(window.PAGOS_CONFIG||{}).firebase;if(!c||!c.apiKey){try{c=JSON.parse(localStorage.getItem('rp_cfg'))}catch(e){}}return c||{}};
+const cacheKey=()=>'rp_data_'+(user?user.uid:'x');
+const udoc=()=>fs.collection('usuarios').doc(user.uid);
 function save(){S.t=Date.now();try{localStorage.setItem(cacheKey(),JSON.stringify(S))}catch(e){}sync='guardando…';clearTimeout(pushT);pushT=setTimeout(push,700)}
-async function push(){if(!sb||!user)return;const {error}=await sb.from('estado').upsert({user_id:user.id,data:S,updated_at:new Date().toISOString()});sync=error?'sin conexión, se guarda después':'guardado';if(error){clearTimeout(pushT);pushT=setTimeout(push,15000)}if(!$('#md').classList.contains('on'))render()}
-async function pull(){if(!sb||!user)return;const {data,error}=await sb.from('estado').select('data').eq('user_id',user.id).maybeSingle();if(error){sync='sin conexión';return}
-  if(data&&data.data&&data.data.items){if(!S.t||(data.data.t||0)>=S.t){S=data.data;S.recs=S.recs||{};try{localStorage.setItem(cacheKey(),JSON.stringify(S))}catch(e){}}else push()}
+async function push(){if(!fs||!user)return;let err=null;try{await udoc().set({json:JSON.stringify(S),t:S.t||Date.now()})}catch(e){err=e}
+  sync=err?'sin conexión, se guarda después':'guardado';if(err){clearTimeout(pushT);pushT=setTimeout(push,15000)}if(!$('#md').classList.contains('on'))render()}
+async function pull(){if(!fs||!user)return;let snap;try{snap=await udoc().get()}catch(e){sync='sin conexión';return}
+  const d=snap.exists?snap.data():null;let R=null;try{R=d&&JSON.parse(d.json)}catch(e){}
+  if(R&&R.items){if(!S.t||(R.t||0)>=S.t){S=R;S.recs=S.recs||{};try{localStorage.setItem(cacheKey(),JSON.stringify(S))}catch(e){}}else push()}
   else if(S.items.length)push();
   sync='al día';if(!$('#md').classList.contains('on'))render()}
 async function start(){
@@ -240,22 +245,29 @@ async function start(){
   S.recs=S.recs||{};render();pull();
 }
 function gate(){
-  const c=CFG();
-  if(!window.supabase){$('#app').innerHTML='<div class="empty">No se pudo cargar la app. Revisá tu conexión y volvé a abrirla.</div>';return}
-  if(!c.url||!c.key){$('#app').innerHTML='<h1 style="font:600 30px/1.1 Fredoka,sans-serif;margin:0">Recordatorio de pagos</h1><div class="empty"><span>Falta conectar la app con tu base de datos. Pegá los dos datos de Supabase (Project URL y la clave pública).</span><label>Project URL<input id="cU" placeholder="https://xxxx.supabase.co"></label><label>Clave pública (anon / publishable)<input id="cK"></label><button class="act" id="cSave">Conectar</button></div>';$('#add').style.display='none';return}
-  $('#add').style.display='none';
-  $('#app').innerHTML='<h1 style="font:600 34px/1.1 Fredoka,sans-serif;margin:24px 0 0">Recordatorio de pagos</h1><p class="note" style="margin:0">Casa, edificio y lo que le pasás a papá, en el celu y la compu.</p><form class="empty" id="login"><label>Mail<input id="lE" type="email" autocomplete="email" required></label><label>Contraseña<input id="lP" type="password" autocomplete="current-password" minlength="6" required></label><button class="act" id="lIn">Entrar</button><button type="button" class="ghost" id="lUp">Crear cuenta</button><span class="note" id="lMsg"></span></form>';
+  const c=CFG();$('#add').style.display='none';
+  if(!window.firebase){$('#app').innerHTML='<div class="empty">No se pudo cargar la app. Revisá tu conexión y volvé a abrirla.</div>';return}
+  if(!c.apiKey||!c.projectId){$('#app').innerHTML='<h1 style="font:600 30px/1.1 Fredoka,sans-serif;margin:0">Recordatorio de pagos</h1><div class="empty"><span>Falta conectar la app con Firebase. Pegá acá la configuración de tu app web de Firebase (el bloque que empieza con apiKey).</span><label>Configuración de Firebase<textarea id="cT" placeholder="apiKey: &quot;…&quot;, authDomain: &quot;…&quot;, projectId: &quot;…&quot;…"></textarea></label><button class="act" id="cSave">Conectar</button></div>';return}
+  $('#app').innerHTML='<h1 style="font:600 34px/1.1 Fredoka,sans-serif;margin:24px 0 0">Recordatorio de pagos</h1><p class="note" style="margin:0">Casa, edificio y lo que le pasás a papá, en el celu y la compu.</p><form class="empty" id="login"><label>Mail<input id="lE" type="email" autocomplete="email" required></label><label>Contraseña<input id="lP" type="password" autocomplete="current-password" minlength="6" required></label><button class="act" id="lIn">Entrar</button><button type="button" class="ghost" id="lUp">Crear cuenta</button><button type="button" class="del" id="lRe">Me olvidé la contraseña</button><span class="note" id="lMsg"></span></form>';
 }
-async function fpath(id){return user.id+'/'+id}
-async function fget(id){const {data,error}=await sb.storage.from('archivos').download(await fpath(id));if(error)throw error;return data}
-async function fput(id,blob){const {error}=await sb.storage.from('archivos').upload(await fpath(id),blob,{contentType:blob.type||'application/octet-stream',upsert:true});if(error)throw error}
-async function fdel(id){await sb.storage.from('archivos').remove([await fpath(id)])}
+/* archivos: se guardan en partes dentro de la base (sin plan pago) */
+const PART=700000,MAXF=8*1024*1024;
+const fcol=()=>udoc().collection('archivos');
+const b64=b=>new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.readAsDataURL(b)});
+async function fput(id,blob){if(blob.size>MAXF)throw new Error('grande');const s=await b64(blob);const n=Math.max(1,Math.ceil(s.length/PART));
+  for(let i=0;i<n;i++)await fcol().doc(id).collection('partes').doc(String(i)).set({b:s.slice(i*PART,(i+1)*PART)});
+  await fcol().doc(id).set({type:blob.type||'application/octet-stream',n})}
+async function fget(id){const m=await fcol().doc(id).get();if(!m.exists)throw new Error('no');const {n,type}=m.data();let s='';
+  for(let i=0;i<n;i++){const p=await fcol().doc(id).collection('partes').doc(String(i)).get();s+=p.data().b}
+  const bin=atob(s),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type})}
+async function fdel(id){try{const m=await fcol().doc(id).get();const n=m.exists?m.data().n:0;for(let i=0;i<n;i++)await fcol().doc(id).collection('partes').doc(String(i)).delete();await fcol().doc(id).delete()}catch(e){}}
 function fileName(id){for(const k in S.recs)for(const f of S.recs[k].files||[])if(f.id===id)return f.name;return 'archivo'}
-async function viewFile(id){const w=window.open('','_blank');toast('Abriendo…');const {data,error}=await sb.storage.from('archivos').createSignedUrl(await fpath(id),600);if(error||!data){w&&w.close();toast('No se pudo abrir el archivo');return}if(w)w.location.href=data.signedUrl;else location.href=data.signedUrl}
+async function viewFile(id){const w=window.open('','_blank');toast('Abriendo…');const b=await fget(id).catch(()=>null);if(!b){w&&w.close();toast('No se pudo abrir el archivo');return}const u=URL.createObjectURL(b);if(w)w.location.href=u;else location.href=u;setTimeout(()=>URL.revokeObjectURL(u),120000)}
 async function shareFile(id){toast('Preparando…');const b=await fget(id).catch(()=>null);if(!b){toast('No se pudo bajar el archivo');return}const f=new File([b],fileName(id),{type:b.type});
   if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]})}catch(e){}}else{const u=URL.createObjectURL(f);const a=document.createElement('a');a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);toast('Lo descargué: mandalo desde tus archivos')}}
 async function backup(){const blob=new Blob([JSON.stringify({app:'recordatorio-pagos',S})],{type:'application/json'});const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download='pagos-copia-'+iso(today)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);toast('Copia descargada (los PDFs quedan en la nube)')}
 async function restore(file){try{const j=JSON.parse(await file.text());if(j.app!=='recordatorio-pagos'||!j.S||!j.S.items)throw 0;S=j.S;save();render();toast('Copia restaurada')}catch(e){toast('Ese archivo no es una copia de esta app')}}
+const authMsg=e=>{const c=String(e&&e.code||'');return /email-already/.test(c)?'Ese mail ya tiene cuenta: tocá Entrar.':/weak-password/.test(c)?'La contraseña tiene que tener 6 o más letras.':/invalid-email/.test(c)?'Revisá el mail.':/network/.test(c)?'Sin conexión.':/user-not-found|wrong-password|invalid-credential|invalid-login/.test(c)?'Mail o contraseña incorrectos.':/operation-not-allowed/.test(c)?'Falta activar "Correo y contraseña" en Firebase.':'No se pudo ('+c+')'};
 
 /* eventos */
 document.addEventListener('click',async ev=>{
@@ -282,9 +294,10 @@ document.addEventListener('click',async ev=>{
   else if(ds.undo){const r=rec(ds.undo);delete r.paid;delete r.sent;delete r.byMe;save();render();detail(ds.undo)}
   else if(ds.edit){saveAmt();$('#box').dataset.key='';editForm(S.items.find(x=>x.id===ds.edit))}
   else if(ds.rmf!=null){const k=$('#box').dataset.key;const gone=rec(k).files.splice(+ds.rmf,1)[0];gone&&fdel(gone.id);save();render();detail(k)}
-  else if(b.id==='cSave'){const u=$('#cU').value.trim().replace(/\/+$/,''),k=$('#cK').value.trim();if(!/^https:\/\//.test(u)||!k){toast('Revisá los dos datos');return}localStorage.setItem('rp_cfg',JSON.stringify({url:u,key:k}));location.reload()}
-  else if(b.id==='lUp'){ev.preventDefault();const e=$('#lE').value.trim(),p=$('#lP').value;if(!e||p.length<6){$('#lMsg').textContent='Poné tu mail y una contraseña de 6 o más letras.';return}$('#lMsg').textContent='Creando…';const {data,error}=await sb.auth.signUp({email:e,password:p,options:{emailRedirectTo:location.href.split('#')[0]}});$('#lMsg').textContent=error?'No se pudo: '+error.message:data.session?'':'Listo. Te mandamos un mail: tocá el link para confirmar y después entrá acá.'}
-  else if(b.id==='out'){await sb.auth.signOut();location.reload()}
+  else if(b.id==='cSave'){const t=$('#cT').value,c={};for(const m of t.matchAll(/(\w+)\s*["']?\s*:\s*["']([^"']+)["']/g))c[m[1]]=m[2];if(!c.apiKey||!c.projectId){toast('No encuentro apiKey y projectId en lo que pegaste');return}localStorage.setItem('rp_cfg',JSON.stringify(c));location.reload()}
+  else if(b.id==='lUp'){const e=$('#lE').value.trim(),p=$('#lP').value;if(!e||p.length<6){$('#lMsg').textContent='Poné tu mail y una contraseña de 6 o más letras.';return}$('#lMsg').textContent='Creando…';try{await au.createUserWithEmailAndPassword(e,p)}catch(err){$('#lMsg').textContent=authMsg(err)}}
+  else if(b.id==='lRe'){const e=$('#lE').value.trim();if(!e){$('#lMsg').textContent='Escribí tu mail arriba y tocá de nuevo.';return}try{await au.sendPasswordResetEmail(e);$('#lMsg').textContent='Te mandamos un mail para cambiarla.'}catch(err){$('#lMsg').textContent=authMsg(err)}}
+  else if(b.id==='out'){await au.signOut();location.reload()}
   else if(ds.view){viewFile(ds.view)}
   else if(ds.share){shareFile(ds.share)}
   else if(b.id==='bak'){backup()}
@@ -297,21 +310,20 @@ document.addEventListener('change',async e=>{
   if(e.target.id==='rest'){const f=e.target.files[0];if(f)restore(f);e.target.value='';return}
   if(e.target.id!=='dFile')return;const file=e.target.files[0];if(!file)return;const k=$('#box').dataset.key;
   try{const id=uid()+uid();await fput(id,file);const r=rec(k);(r.files=r.files||[]).push({id,name:file.name.slice(0,60)});save();render();detail(k);toast('Adjuntado')}
-  catch(err){toast('No se pudo adjuntar el archivo')}
+  catch(err){toast(err&&err.message==='grande'?'El archivo es muy grande (máximo 8 MB)':'No se pudo adjuntar el archivo')}
 });
 
-document.addEventListener('submit',async ev=>{if(ev.target.id!=='login')return;ev.preventDefault();$('#lMsg').textContent='Entrando…';const {error}=await sb.auth.signInWithPassword({email:$('#lE').value.trim(),password:$('#lP').value});if(error)$('#lMsg').textContent=/confirm/i.test(error.message)?'Primero confirmá tu mail con el link que te llegó.':'Mail o contraseña incorrectos.'});
+document.addEventListener('submit',async ev=>{if(ev.target.id!=='login')return;ev.preventDefault();$('#lMsg').textContent='Entrando…';try{await au.signInWithEmailAndPassword($('#lE').value.trim(),$('#lP').value)}catch(err){$('#lMsg').textContent=authMsg(err)}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&ready)pull()});
 window.addEventListener('online',()=>{if(ready)push()});
-(async()=>{
+{
   const c=CFG();
-  if(window.supabase&&c.url&&c.key){
-    sb=window.supabase.createClient(c.url,c.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-    const {data}=await sb.auth.getSession();
-    if(data&&data.session){user=data.session.user;$('#add').style.display='';start()}else gate();
-    sb.auth.onAuthStateChange((evn,ses)=>{if(ses&&!ready){user=ses.user;$('#add').style.display='';start()}});
+  if(window.firebase&&c.apiKey&&c.projectId){
+    try{firebase.initializeApp(c);au=firebase.auth();fs=firebase.firestore();
+      au.onAuthStateChanged(u=>{if(u&&!ready){user=u;$('#add').style.display='';start()}else if(!u){gate()}});
+    }catch(e){gate()}
   }else gate();
-})();
+}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>

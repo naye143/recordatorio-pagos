@@ -1,2 +1,3 @@
-// Datos públicos de conexión a Supabase (no son secretos: la seguridad está en las reglas de la base).
-window.PAGOS_CONFIG = { url: "", key: "" };
+// Configuración pública de Firebase (no es secreta: la seguridad está en las reglas de la base).
+// Pegá acá los datos de tu app web de Firebase, o dejalo vacío y pegalos en la pantalla de inicio de la app.
+window.PAGOS_CONFIG = { firebase: {} };
