@@ -172,7 +172,7 @@ function render(){
    +'<div class="tabs" role="tablist">'+Object.keys(TABS).map(t=>{const u=urgent(t);return '<button role="tab" data-tab="'+t+'" aria-selected="'+(t===tab)+'">'+TABS[t]+(u&&t!==tab?'<span class="dot">'+u+'</span>':'')+'</button>'}).join('')+'</div>'
    +'<div class="sum">'+head+'</div>'+body+copy
    +(ym!==curYm?'<button class="ghost" id="hoy">Volver a este mes</button>':'')
-   +'<div class="foot"><span class="note" style="display:flex;align-items:center">'+esc((user&&user.email||'')+(sync?' · '+sync:''))+'</span><button id="out">Salir</button><button id="bak">Copia de seguridad</button><label>Restaurar copia<input id="rest" type="file" accept="application/json,.json" style="display:none"></label></div>';
+   +'<div class="foot"><span class="note" style="display:flex;align-items:center">'+esc([user&&user.email,sync].filter(Boolean).join(' · '))+'</span><button id="out">Salir</button><button id="bak">Copia de seguridad</button><label>Restaurar copia<input id="rest" type="file" accept="application/json,.json" style="display:none"></label></div>';
 }
 function findX(key){const[id,ym]=key.split('@');const it=S.items.find(i=>i.id===id);if(!it)return null;const r=S.recs[key]||{};const ymN=+ym;const due=it.repeat==='unico'?parseIso(it.date):ymDate(ymN,it.day||1);return {it,ym:ymN,due,r,amount:r.amount??it.amount??null}}
 function rec(key){return S.recs[key]||(S.recs[key]={})}
@@ -233,9 +233,9 @@ const CFG=()=>{let c=(window.PAGOS_CONFIG||{}).firebase;if(!c||!c.apiKey){try{c=
 const cacheKey=()=>'rp_data_'+(user?user.uid:'x');
 const udoc=()=>fs.collection('usuarios').doc(user.uid);
 function save(){S.t=Date.now();try{localStorage.setItem(cacheKey(),JSON.stringify(S))}catch(e){}sync='guardando…';clearTimeout(pushT);pushT=setTimeout(push,700)}
-async function push(){if(!fs||!user)return;let err=null;try{await udoc().set({json:JSON.stringify(S),t:S.t||Date.now()})}catch(e){err=e}
+async function push(){if(LOCAL){sync='guardado en este celu';return}if(!fs||!user)return;let err=null;try{await udoc().set({json:JSON.stringify(S),t:S.t||Date.now()})}catch(e){err=e}
   sync=err?'sin conexión, se guarda después':'guardado';if(err){clearTimeout(pushT);pushT=setTimeout(push,15000)}if(!$('#md').classList.contains('on'))render()}
-async function pull(){if(!fs||!user)return;let snap;try{snap=await udoc().get()}catch(e){sync='sin conexión';return}
+async function pull(){if(LOCAL){render();return}if(!fs||!user)return;let snap;try{snap=await udoc().get()}catch(e){sync='sin conexión';return}
   const d=snap.exists?snap.data():null;let R=null;try{R=d&&JSON.parse(d.json)}catch(e){}
   if(R&&R.items){if(!S.t||(R.t||0)>=S.t){S=R;S.recs=S.recs||{};try{localStorage.setItem(cacheKey(),JSON.stringify(S))}catch(e){}}else push()}
   else if(S.items.length)push();
@@ -250,17 +250,24 @@ function gate(){
   if(!c.apiKey||!c.projectId){$('#app').innerHTML='<h1 style="font:600 30px/1.1 Fredoka,sans-serif;margin:0">Recordatorio de pagos</h1><div class="empty"><span>Falta conectar la app con Firebase. Pegá acá la configuración de tu app web de Firebase (el bloque que empieza con apiKey).</span><label>Configuración de Firebase<textarea id="cT" placeholder="apiKey: &quot;…&quot;, authDomain: &quot;…&quot;, projectId: &quot;…&quot;…"></textarea></label><button class="act" id="cSave">Conectar</button></div>';return}
   $('#app').innerHTML='<h1 style="font:600 34px/1.1 Fredoka,sans-serif;margin:24px 0 0">Recordatorio de pagos</h1><p class="note" style="margin:0">Casa, edificio y lo que le pasás a papá, en el celu y la compu.</p><form class="empty" id="login"><label>Mail<input id="lE" type="email" autocomplete="email" required></label><label>Contraseña<input id="lP" type="password" autocomplete="current-password" minlength="6" required></label><button class="act" id="lIn">Entrar</button><button type="button" class="ghost" id="lUp">Crear cuenta</button><button type="button" class="del" id="lRe">Me olvidé la contraseña</button><span class="note" id="lMsg"></span></form>';
 }
+/* modo celu: sin cuenta, todo queda guardado en este celu */
+let LOCAL=false,dbp=null;
+function idb(){return dbp||(dbp=new Promise((ok,ko)=>{const r=indexedDB.open('rp_files',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)}))}
+async function lput(id,blob){const d=await idb();return new Promise((ok,ko)=>{const t=d.transaction('f','readwrite');t.objectStore('f').put(blob,id);t.oncomplete=ok;t.onerror=()=>ko(t.error)})}
+async function lget(id){const d=await idb();return new Promise((ok,ko)=>{const q=d.transaction('f').objectStore('f').get(id);q.onsuccess=()=>q.result?ok(q.result):ko(new Error('no'));q.onerror=()=>ko(q.error)})}
+async function ldel(id){const d=await idb();return new Promise(ok=>{const t=d.transaction('f','readwrite');t.objectStore('f').delete(id);t.oncomplete=ok;t.onerror=ok})}
+function startLocal(){LOCAL=true;user={uid:'local',email:''};$('#add').style.display='';if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});start()}
 /* archivos: se guardan en partes dentro de la base (sin plan pago) */
 const PART=700000,MAXF=8*1024*1024;
 const fcol=()=>udoc().collection('archivos');
 const b64=b=>new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.readAsDataURL(b)});
-async function fput(id,blob){if(blob.size>MAXF)throw new Error('grande');const s=await b64(blob);const n=Math.max(1,Math.ceil(s.length/PART));
+async function fput(id,blob){if(LOCAL)return lput(id,blob);if(blob.size>MAXF)throw new Error('grande');const s=await b64(blob);const n=Math.max(1,Math.ceil(s.length/PART));
   for(let i=0;i<n;i++)await fcol().doc(id).collection('partes').doc(String(i)).set({b:s.slice(i*PART,(i+1)*PART)});
   await fcol().doc(id).set({type:blob.type||'application/octet-stream',n})}
-async function fget(id){const m=await fcol().doc(id).get();if(!m.exists)throw new Error('no');const {n,type}=m.data();let s='';
+async function fget(id){if(LOCAL)return lget(id);const m=await fcol().doc(id).get();if(!m.exists)throw new Error('no');const {n,type}=m.data();let s='';
   for(let i=0;i<n;i++){const p=await fcol().doc(id).collection('partes').doc(String(i)).get();s+=p.data().b}
   const bin=atob(s),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type})}
-async function fdel(id){try{const m=await fcol().doc(id).get();const n=m.exists?m.data().n:0;for(let i=0;i<n;i++)await fcol().doc(id).collection('partes').doc(String(i)).delete();await fcol().doc(id).delete()}catch(e){}}
+async function fdel(id){if(LOCAL)return ldel(id);try{const m=await fcol().doc(id).get();const n=m.exists?m.data().n:0;for(let i=0;i<n;i++)await fcol().doc(id).collection('partes').doc(String(i)).delete();await fcol().doc(id).delete()}catch(e){}}
 function fileName(id){for(const k in S.recs)for(const f of S.recs[k].files||[])if(f.id===id)return f.name;return 'archivo'}
 async function viewFile(id){const w=window.open('','_blank');toast('Abriendo…');const b=await fget(id).catch(()=>null);if(!b){w&&w.close();toast('No se pudo abrir el archivo');return}const u=URL.createObjectURL(b);if(w)w.location.href=u;else location.href=u;setTimeout(()=>URL.revokeObjectURL(u),120000)}
 async function shareFile(id){toast('Preparando…');const b=await fget(id).catch(()=>null);if(!b){toast('No se pudo bajar el archivo');return}const f=new File([b],fileName(id),{type:b.type});
@@ -321,8 +328,8 @@ window.addEventListener('online',()=>{if(ready)push()});
   if(window.firebase&&c.apiKey&&c.projectId){
     try{firebase.initializeApp(c);au=firebase.auth();fs=firebase.firestore();
       au.onAuthStateChanged(u=>{if(u&&!ready){user=u;$('#add').style.display='';start()}else if(!u){gate()}});
-    }catch(e){gate()}
-  }else gate();
+    }catch(e){startLocal()}
+  }else startLocal();
 }
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }

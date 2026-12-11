@@ -2,7 +2,7 @@
 
 App para el celu (se instala desde el navegador) para recordar pagos en tres pestañas: **Casa**, **Edificio** (pagar la luz de los inquilinos y pasarle el comprobante a papá) y **Para papá** (pasarle los PDF del colegio y las expensas, o anotar si se venció y lo pagaste vos).
 
-Los datos y los PDFs se guardan en Firebase (Firestore, plan gratis Spark), con reglas para que cada cuenta vea solo lo suyo. Los PDFs se guardan en partes dentro de Firestore, así no hace falta el plan pago de Storage (máximo 8 MB por archivo). Este repositorio no tiene datos personales.
+Sin configurar nada, los datos y los PDFs quedan guardados en el celu. Si se conecta Firebase (opcional), se guardan en Firebase (Firestore, plan gratis Spark), con reglas para que cada cuenta vea solo lo suyo. Los PDFs se guardan en partes dentro de Firestore, así no hace falta el plan pago de Storage (máximo 8 MB por archivo). Este repositorio no tiene datos personales.
 
 ## Puesta en marcha
 
