@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Recordatorio de pagos</title>
+<meta name="theme-color" content="#2457c5"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Pagos">
+<meta name="claude:search" content="App para recordar pagos del mes, separada en tres pestañas: casa, edificio y para papá. Cada pago se marca como pagado, con comprobante pasado o enviado, y se pueden adjuntar PDFs. Muestra lo vencido y lo próximo a vencer, en azul y celeste, como una lista de tareas o agenda de vencimientos.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style id="css">
+:root{color-scheme:light dark;--bg:light-dark(#eef5ff,#0d1628);--card:light-dark(#dbe8ff,#1a2846);--ink:light-dark(#10213f,#e8f0ff);--sub:light-dark(#44557a,#a9b8d6);--acc:light-dark(#2457c5,#8fb2ff);--on:light-dark(#ffffff,#0d1628);--paper:light-dark(#ffffff,#13203a);--bad:light-dark(#b3261e,#ff9a92)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#app{max-width:560px;margin:auto;padding:max(18px,env(safe-area-inset-top)) 16px 120px;display:grid;gap:14px}
+.mon{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mon h1{font:600 22px/1.1 Fredoka,sans-serif;margin:0;text-transform:capitalize}
+.ib{width:44px;height:44px;border-radius:14px;border:0;background:var(--card);font-size:20px;font-weight:800;display:grid;place-items:center}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;background:var(--card);border-radius:18px;padding:5px}
+.tabs button{min-height:46px;border:0;border-radius:14px;background:transparent;color:var(--sub);font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px}
+.tabs button[aria-selected=true]{background:var(--acc);color:var(--on);font-weight:800}
+.dot{min-width:20px;height:20px;border-radius:10px;background:var(--bad);color:#fff;font-size:12px;font-weight:800;display:grid;place-items:center;padding:0 5px}
+.sum{display:grid;gap:6px}
+.sum small{font-size:15px;color:var(--sub)}
+.big{font:600 40px/1.05 Fredoka,sans-serif;white-space:nowrap}
+.bar{height:14px;background:var(--card);border-radius:7px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc);border-radius:7px;transition:width .3s}
+.row{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--sub);flex-wrap:wrap}
+.list{display:grid;gap:10px}
+.sec{font-size:14px;font-weight:800;color:var(--sub);margin-top:4px}
+.it{background:var(--card);border-radius:18px;padding:12px 14px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+
+.it.hot{box-shadow:inset 0 0 0 2px var(--acc)}
+.it.late{box-shadow:inset 0 0 0 2px var(--bad)}
+.it.done{opacity:.7}
+.it .tx{flex:1 1 55%;display:grid;gap:2px;text-align:left;border:0;background:none;padding:0}
+.it .nm{font-weight:800}
+.it .sb{font-size:14px;color:var(--sub)}
+.it.late .sb b{color:var(--bad)}
+.it.hot .sb b{color:var(--acc)}
+.amt{font:600 18px Fredoka,sans-serif;white-space:nowrap}
+.act{min-height:44px;padding:0 12px;border-radius:14px;border:0;background:var(--acc);color:var(--on);font-weight:800;font-size:15px}
+.ok{font-weight:800;color:var(--acc);font-size:14px;white-space:nowrap}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.chip{border:0;cursor:pointer;font-size:13px;font-weight:800;background:var(--paper);color:var(--acc);border-radius:8px;padding:2px 8px;text-decoration:none}
+.ghost{min-height:48px;border-radius:14px;border:1.5px solid var(--acc);background:transparent;color:var(--acc);font-weight:800;padding:0 16px}
+.empty{background:var(--card);border-radius:18px;padding:18px;display:grid;gap:10px;color:var(--sub)}
+.sug{display:flex;gap:8px;flex-wrap:wrap}
+.sug button{min-height:44px;border-radius:14px;border:0;background:var(--paper);color:var(--acc);font-weight:800;padding:0 14px}
+.fab{position:fixed;right:max(16px,calc(50% - 264px));bottom:max(20px,env(safe-area-inset-bottom));min-height:54px;padding:0 24px;border-radius:27px;border:0;background:var(--acc);color:var(--on);font-weight:800;font-size:17px;box-shadow:0 6px 20px rgba(16,33,63,.25)}
+#md{position:fixed;inset:0;background:rgba(10,20,40,.5);display:none;align-items:flex-end;justify-content:center;padding:10px;z-index:9}
+#md.on{display:flex}
+.box{background:var(--bg);border-radius:24px;width:100%;max-width:560px;max-height:92vh;overflow:auto;padding:18px;display:grid;gap:12px}
+.box h2{font:600 24px/1.1 Fredoka,sans-serif;margin:0}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:10px}
+label{display:grid;gap:4px;font-size:14px;font-weight:700;color:var(--sub)}
+input,select,textarea{font-size:16px;background:var(--paper);border:1.5px solid var(--card);border-radius:14px;padding:9px 13px;min-height:46px;width:100%;color:var(--ink)}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{min-height:44px;border:0;border-radius:14px;background:var(--card);padding:0 14px;font-weight:700;color:var(--sub)}
+.seg button[aria-pressed=true]{background:var(--acc);color:var(--on)}
+.f2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.acts .act,.acts .ghost{flex:1 1 140px}
+.del{border:0;background:none;color:var(--bad);font-weight:800;min-height:44px}
+.steps{display:grid;gap:6px;background:var(--card);border-radius:16px;padding:12px 14px}
+.steps div{display:flex;justify-content:space-between;gap:8px}
+.note{font-size:14px;color:var(--sub)}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:14px;font-weight:700;display:none;z-index:10;max-width:90vw}
+textarea{min-height:140px}
+.foot{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:10px}.foot button,.foot label{border:0;background:none;color:var(--sub);font-weight:700;font-size:14px;min-height:44px;text-decoration:underline;cursor:pointer;display:flex;align-items:center}
+@media(min-width:700px){#md{align-items:center}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<div id="app"><p>Cargando…</p></div>
+<button class="fab" id="add">+ Agregar</button>
+<div id="md" role="dialog" aria-modal="true"><div class="box" id="box"></div></div>
+<div id="toast" role="status"></div>
+<script src="vendor/supabase.js"></script>
+<script src="config.js"></script>
+<script id="main">
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let S={v:1,items:[],recs:{}};let sb=null,user=null,ready=false;
+S.items=S.items||[];S.recs=S.recs||{};
+const TABS={casa:'Casa',edi:'Edificio',papa:'Para papá'};
+const SUG={casa:['Luz','Gas','Agua','Internet','ABL'],edi:['Luz depto ','Luz local '],papa:['Cuota del colegio','Expensas del puesto']};
+const MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const DIA=['dom','lun','mar','mié','jue','vie','sáb'];
+const now=new Date();const today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+const ymOf=d=>d.getFullYear()*12+d.getMonth();
+const curYm=ymOf(today);
+let view={tab:'casa',ym:curYm};
+try{const t=localStorage.getItem('rp_tab');if(TABS[t])view.tab=t}catch(e){}
+const money=n=>'$ '+Math.round(n).toLocaleString('es-AR');
+const ymDate=(ym,day)=>{const y=Math.floor(ym/12),m=ym%12;const last=new Date(y,m+1,0).getDate();return new Date(y,m,Math.min(day,last))};
+const fmt=d=>DIA[d.getDay()]+' '+d.getDate()+'/'+(d.getMonth()+1);
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const parseIso=s=>{const[a,b,c]=String(s).split('-').map(Number);return new Date(a,b-1,c)};
+const uid=()=>Math.random().toString(36).slice(2,9);
+const rk=(id,ym)=>id+'@'+ym;
+
+function inst(ym){
+  return S.items.filter(it=>{
+    if(it.repeat==='unico')return it.date&&ymOf(parseIso(it.date))===ym;
+    return (it.from??-1)<=ym&&(it.until==null||ym<=it.until);
+  }).map(it=>{
+    const due=it.repeat==='unico'?parseIso(it.date):ymDate(ym,it.day||1);
+    const r=S.recs[rk(it.id,ym)]||{};
+    return {it,ym,due,r,amount:r.amount??it.amount??null};
+  });
+}
+function done(x){const t=x.it.tab,r=x.r;return t==='casa'?!!r.paid:t==='edi'?!!(r.paid&&r.sent):!!(r.sent||r.byMe)}
+function days(x){return Math.round((x.due-today)/864e5)}
+function nextAct(x){const t=x.it.tab,r=x.r;if(t==='casa')return 'Pagué';if(t==='edi')return r.paid?'Pasé comprobante':'Pagué';return 'Se lo pasé'}
+function list(tab,ym){
+  let a=inst(ym).filter(x=>x.it.tab===tab);
+  if(ym===curYm){for(let k=1;k<=3;k++)a=inst(ym-k).filter(x=>x.it.tab===tab&&!done(x)&&x.it.repeat!=='unico'||x.it.tab===tab&&!done(x)&&x.it.repeat==='unico').concat(a)}
+  const seen=new Set();a=a.filter(x=>{const k=rk(x.it.id,x.ym);if(seen.has(k))return false;seen.add(k);return true});
+  return a.sort((p,q)=>done(p)-done(q)||p.due-q.due);
+}
+function urgent(tab){return list(tab,curYm).filter(x=>!done(x)&&days(x)<=3).length}
+
+function subText(x){
+  const d=days(x),t=x.it.tab,r=x.r;
+  let when;
+  if(done(x)){
+    if(t==='papa')when=r.byMe?'Se venció · lo pagaste vos'+(r.byMe!==true?' el '+fmt(parseIso(r.byMe)):''):'Se lo pasaste el '+fmt(parseIso(r.sent));
+    else if(t==='edi')when='Pagada ✓ · Comprobante a papá ✓';
+    else when='Lo pagaste el '+fmt(parseIso(r.paid));
+    return esc(when);
+  }
+  if(t==='edi'&&r.paid)return '<b>Pagada ✓ · Falta pasarle el comprobante a papá</b>';
+  const pre=x.ym<curYm&&view.ym===curYm?'De '+MES[x.ym%12]+' · ':'';
+  if(d<0)when='<b>'+pre+'Venció '+(d===-1?'ayer':'hace '+(-d)+' días')+' ('+fmt(x.due)+')</b>';
+  else if(d===0)when='<b>'+pre+'Vence hoy</b>';
+  else if(d<=3)when='<b>Vence '+fmt(x.due)+' · en '+d+(d===1?' día':' días')+'</b>';
+  else when='Vence '+fmt(x.due);
+  if(t==='papa'&&d<=3)when+=' · pasáselo ya';
+  return when;
+}
+function card(x){
+  const d=days(x),dn=done(x);
+  const cls=dn?'done':d<0||x.it.tab==='edi'&&x.r.paid?'late':d<=3?'hot':'';
+  const files=(x.r.files||[]).map(f=>'<button class="chip" data-view="'+esc(f.id)+'">'+esc(f.name||'PDF')+'</button>').join('');
+  return '<div class="it '+cls+'"><button class="tx" data-open="'+esc(rk(x.it.id,x.ym))+'"><span class="nm">'+esc(x.it.name)+'</span><span class="sb">'+subText(x)+'</span>'+(files?'<span class="chips">'+files+'</span>':'')+'</button>'
+   +(x.amount!=null?'<span class="amt">'+money(x.amount)+'</span>':'')
+   +(dn?'<span class="ok">Listo</span>':'<button class="act" data-do="'+esc(rk(x.it.id,x.ym))+'">'+nextAct(x)+'</button>')+'</div>';
+}
+function render(){
+  if(!ready)return gate();
+  const tab=view.tab,ym=view.ym,a=list(tab,ym);
+  const y=Math.floor(ym/12);
+  let head='';
+  if(tab==='papa'){
+    const n=a.length,k=a.filter(done).length;
+    head='<small>Cosas para pasarle a papá</small><div class="big">'+k+' de '+n+'</div><div class="bar"><i style="width:'+(n?k/n*100:0)+'%"></i></div><div class="row"><span>'+k+(k===1?' resuelta':' resueltas')+'</span><span>'+(n-k)+' por pasar</span></div>';
+  }else{
+    const tot=a.reduce((s,x)=>s+(x.amount||0),0),paid=a.filter(x=>x.r.paid).reduce((s,x)=>s+(x.amount||0),0);
+    const n=a.length,k=a.filter(done).length;
+    head='<small>'+(tab==='edi'?'Luz de los inquilinos, te falta pagar':'Este mes te falta pagar')+'</small><div class="big">'+money(tot-paid)+'</div><div class="bar"><i style="width:'+(n?k/n*100:0)+'%"></i></div><div class="row"><span>'+(tab==='edi'?k+' de '+n+' completos':'Pagado '+money(paid))+'</span><span>'+(tab==='edi'?'pagar y pasar comprobante':'de '+money(tot))+'</span></div>';
+  }
+  const pend=a.filter(x=>!done(x)),fin=a.filter(done);
+  let body='';
+  if(!a.length)body='<div class="empty"><span>No hay nada cargado en '+TABS[tab]+' para este mes. Tocá una sugerencia para agregarlo rápido:</span><div class="sug">'+SUG[tab].map(s=>'<button data-sug="'+esc(s)+'">'+esc(s.trim())+'</button>').join('')+'</div></div>';
+  else body='<div class="list">'+pend.map(card).join('')+(fin.length?'<div class="sec">Hechos</div>'+fin.map(card).join(''):'')+'</div>';
+  const copy=(tab==='papa'||tab==='edi')&&a.length?'<button class="ghost" id="copy">Copiar mensaje para papá</button>':'';
+  $('#app').innerHTML='<div class="mon"><button class="ib" id="prev" aria-label="Mes anterior">‹</button><h1>'+MES[ym%12]+' '+y+(ym===curYm?'':'')+'</h1><button class="ib" id="next" aria-label="Mes siguiente">›</button></div>'
+   +'<div class="tabs" role="tablist">'+Object.keys(TABS).map(t=>{const u=urgent(t);return '<button role="tab" data-tab="'+t+'" aria-selected="'+(t===tab)+'">'+TABS[t]+(u&&t!==tab?'<span class="dot">'+u+'</span>':'')+'</button>'}).join('')+'</div>'
+   +'<div class="sum">'+head+'</div>'+body+copy
+   +(ym!==curYm?'<button class="ghost" id="hoy">Volver a este mes</button>':'')
+   +'<div class="foot"><span class="note" style="display:flex;align-items:center">'+esc((user&&user.email||'')+(sync?' · '+sync:''))+'</span><button id="out">Salir</button><button id="bak">Copia de seguridad</button><label>Restaurar copia<input id="rest" type="file" accept="application/json,.json" style="display:none"></label></div>';
+}
+function findX(key){const[id,ym]=key.split('@');const it=S.items.find(i=>i.id===id);if(!it)return null;const r=S.recs[key]||{};const ymN=+ym;const due=it.repeat==='unico'?parseIso(it.date):ymDate(ymN,it.day||1);return {it,ym:ymN,due,r,amount:r.amount??it.amount??null}}
+function rec(key){return S.recs[key]||(S.recs[key]={})}
+function step(key){
+  const x=findX(key);if(!x)return;const r=rec(key),t=x.it.tab,d=iso(today);
+  if(t==='casa')r.paid=d;else if(t==='edi'){if(!r.paid)r.paid=d;else r.sent=d}else r.sent=d;
+  save();render();toast(t==='papa'?'Anotado: se lo pasaste':t==='edi'&&r.sent?'Comprobante pasado':'Anotado como pagado');
+}
+
+/* modales */
+function close(){$('#md').classList.remove('on')}
+function open(html){$('#box').innerHTML=html;$('#md').classList.add('on');const f=$('#box input,#box button');f&&f.focus()}
+let form=null;
+function editForm(it,preset){
+  form=it?{...it}:{id:null,tab:view.tab,name:preset||'',amount:null,repeat:'mensual',day:10,date:iso(today),note:''};
+  drawForm();
+}
+function drawForm(){
+  const f=form;
+  open('<div class="hd"><h2>'+(f.id?'Editar':'Agregar')+'</h2><button class="ib" data-close aria-label="Cerrar">×</button></div>'
+   +'<label>Dónde va<div class="seg">'+Object.keys(TABS).map(t=>'<button type="button" data-ftab="'+t+'" aria-pressed="'+(f.tab===t)+'">'+TABS[t]+'</button>').join('')+'</div></label>'
+   +'<label>Qué es<input id="fName" value="'+esc(f.name)+'" placeholder="'+(f.tab==='edi'?'Luz depto 1A':f.tab==='papa'?'Cuota del colegio':'Luz')+'"></label>'
+   +'<label>Monto aproximado (opcional)<input id="fAmt" inputmode="decimal" value="'+(f.amount??'')+'" placeholder="Ej: 38500"></label>'
+   +'<label>Se repite<div class="seg"><button type="button" data-frep="mensual" aria-pressed="'+(f.repeat!=='unico')+'">Todos los meses</button><button type="button" data-frep="unico" aria-pressed="'+(f.repeat==='unico')+'">Una sola vez</button></div></label>'
+   +(f.repeat==='unico'?'<label>Fecha de vencimiento<input id="fDate" type="date" value="'+esc(f.date||iso(today))+'"></label>':'<label>Día del mes que vence<input id="fDay" type="number" min="1" max="31" inputmode="numeric" value="'+(f.day||10)+'"></label>')
+   +'<label>Nota (opcional)<input id="fNote" value="'+esc(f.note||'')+'" placeholder="'+(f.tab==='papa'?'Le llega al mail de mamá':'Nro de cliente, cómo se paga…')+'"></label>'
+   +'<div class="acts"><button class="act" id="fSave">Guardar</button>'+(f.id?'<button class="del" id="fDel">Borrar</button>':'')+'</div>');
+}
+function readForm(){const f=form;const g=id=>$(id)&&$(id).value;f.name=(g('#fName')||'').trim();const a=(g('#fAmt')||'').replace(/\./g,'').replace(',','.');f.amount=a===''?null:Math.max(0,+a)||null;if($('#fDay'))f.day=Math.min(31,Math.max(1,+g('#fDay')||1));if($('#fDate'))f.date=g('#fDate');f.note=g('#fNote')||''}
+function detail(key){
+  const x=findX(key);if(!x)return;const t=x.it.tab,r=x.r;
+  const st=t==='casa'?[['Pagado',r.paid]]:t==='edi'?[['Pagado',r.paid],['Comprobante pasado a papá',r.sent]]:[['Se lo pasaste a papá',r.sent],['Lo pagaste vos',r.byMe]];
+  const files=(r.files||[]).map((f,i)=>'<div class="steps"><div><button class="chip" data-view="'+esc(f.id)+'">Ver '+esc(f.name||'PDF')+'</button><span class="acts" style="flex:none"><button class="chip" data-share="'+esc(f.id)+'">Mandar</button><button class="del" data-rmf="'+i+'">Quitar</button></span></div></div>').join('');
+  open('<div class="hd"><h2>'+esc(x.it.name)+'</h2><button class="ib" data-close aria-label="Cerrar">×</button></div>'
+   +'<div class="note">'+TABS[t]+' · '+MES[x.ym%12]+' · vence '+fmt(x.due)+(x.it.note?' · '+esc(x.it.note):'')+'</div>'
+   +'<div class="steps">'+st.map(s=>'<div><span>'+s[0]+'</span><b>'+(s[1]?'✓ '+(typeof s[1]==='string'?fmt(parseIso(s[1])):''):'—')+'</b></div>').join('')+'</div>'
+   +'<label>Monto de este mes<input id="dAmt" inputmode="decimal" value="'+(x.amount??'')+'" placeholder="Sin monto"></label>'
+   +files
+   +'<label class="ghost" style="display:flex;align-items:center;justify-content:center;color:var(--acc);font-size:16px;font-weight:800">'+(t==='edi'?'Adjuntar comprobante':'Adjuntar PDF o foto')+'<input id="dFile" type="file" accept="application/pdf,image/*" style="display:none"></label>'
+   +'<div class="acts">'+(done(x)?'<button class="ghost" data-undo="'+esc(key)+'">Desmarcar</button>':'<button class="act" data-step="'+esc(key)+'">'+nextAct(x)+'</button>'+(t==='papa'?'<button class="ghost" data-byme="'+esc(key)+'">Se venció, lo pagué yo</button>':''))+'</div>'
+   +'<div class="acts"><button class="ghost" data-edit="'+esc(x.it.id)+'">Editar</button><button class="ghost" data-close>Listo</button></div>');
+  $('#box').dataset.key=key;
+}
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',2200)}
+
+function msgPapa(){
+  const ym=view.ym,p=list('papa',ym).filter(x=>!done(x)),e=list('edi',ym).filter(x=>x.r.paid&&!x.r.sent);
+  const l=['Pa, te paso:'];
+  p.forEach(x=>l.push('• '+x.it.name+(x.amount!=null?' ('+money(x.amount)+')':'')+', vence '+fmt(x.due)));
+  e.forEach(x=>l.push('• Comprobante de '+x.it.name+(x.amount!=null?' ('+money(x.amount)+')':'')));
+  if(l.length===1)l.push('Esta todo al día 🙂'.replace(' 🙂',''));
+  return l.join('\n');
+}
+
+/* nube (Supabase) */
+let sync='',pushT=null,lastRemote=null;
+const CFG=()=>{let c=window.PAGOS_CONFIG||{};if(!c.url||!c.key){try{c=JSON.parse(localStorage.getItem('rp_cfg'))||c}catch(e){}}return c};
+const cacheKey=()=>'rp_data_'+(user?user.id:'x');
+function save(){S.t=Date.now();try{localStorage.setItem(cacheKey(),JSON.stringify(S))}catch(e){}sync='guardando…';clearTimeout(pushT);pushT=setTimeout(push,700)}
+async function push(){if(!sb||!user)return;const {error}=await sb.from('estado').upsert({user_id:user.id,data:S,updated_at:new Date().toISOString()});sync=error?'sin conexión, se guarda después':'guardado';if(error){clearTimeout(pushT);pushT=setTimeout(push,15000)}if(!$('#md').classList.contains('on'))render()}
+async function pull(){if(!sb||!user)return;const {data,error}=await sb.from('estado').select('data').eq('user_id',user.id).maybeSingle();if(error){sync='sin conexión';return}
+  if(data&&data.data&&data.data.items){if(!S.t||(data.data.t||0)>=S.t){S=data.data;S.recs=S.recs||{};try{localStorage.setItem(cacheKey(),JSON.stringify(S))}catch(e){}}else push()}
+  else if(S.items.length)push();
+  sync='al día';if(!$('#md').classList.contains('on'))render()}
+async function start(){
+  ready=true;try{const c=JSON.parse(localStorage.getItem(cacheKey()));if(c&&c.items)S=c}catch(e){}
+  S.recs=S.recs||{};render();pull();
+}
+function gate(){
+  const c=CFG();
+  if(!window.supabase){$('#app').innerHTML='<div class="empty">No se pudo cargar la app. Revisá tu conexión y volvé a abrirla.</div>';return}
+  if(!c.url||!c.key){$('#app').innerHTML='<h1 style="font:600 30px/1.1 Fredoka,sans-serif;margin:0">Recordatorio de pagos</h1><div class="empty"><span>Falta conectar la app con tu base de datos. Pegá los dos datos de Supabase (Project URL y la clave pública).</span><label>Project URL<input id="cU" placeholder="https://xxxx.supabase.co"></label><label>Clave pública (anon / publishable)<input id="cK"></label><button class="act" id="cSave">Conectar</button></div>';$('#add').style.display='none';return}
+  $('#add').style.display='none';
+  $('#app').innerHTML='<h1 style="font:600 34px/1.1 Fredoka,sans-serif;margin:24px 0 0">Recordatorio de pagos</h1><p class="note" style="margin:0">Casa, edificio y lo que le pasás a papá, en el celu y la compu.</p><form class="empty" id="login"><label>Mail<input id="lE" type="email" autocomplete="email" required></label><label>Contraseña<input id="lP" type="password" autocomplete="current-password" minlength="6" required></label><button class="act" id="lIn">Entrar</button><button type="button" class="ghost" id="lUp">Crear cuenta</button><span class="note" id="lMsg"></span></form>';
+}
+async function fpath(id){return user.id+'/'+id}
+async function fget(id){const {data,error}=await sb.storage.from('archivos').download(await fpath(id));if(error)throw error;return data}
+async function fput(id,blob){const {error}=await sb.storage.from('archivos').upload(await fpath(id),blob,{contentType:blob.type||'application/octet-stream',upsert:true});if(error)throw error}
+async function fdel(id){await sb.storage.from('archivos').remove([await fpath(id)])}
+function fileName(id){for(const k in S.recs)for(const f of S.recs[k].files||[])if(f.id===id)return f.name;return 'archivo'}
+async function viewFile(id){const w=window.open('','_blank');toast('Abriendo…');const {data,error}=await sb.storage.from('archivos').createSignedUrl(await fpath(id),600);if(error||!data){w&&w.close();toast('No se pudo abrir el archivo');return}if(w)w.location.href=data.signedUrl;else location.href=data.signedUrl}
+async function shareFile(id){toast('Preparando…');const b=await fget(id).catch(()=>null);if(!b){toast('No se pudo bajar el archivo');return}const f=new File([b],fileName(id),{type:b.type});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]})}catch(e){}}else{const u=URL.createObjectURL(f);const a=document.createElement('a');a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);toast('Lo descargué: mandalo desde tus archivos')}}
+async function backup(){const blob=new Blob([JSON.stringify({app:'recordatorio-pagos',S})],{type:'application/json'});const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download='pagos-copia-'+iso(today)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);toast('Copia descargada (los PDFs quedan en la nube)')}
+async function restore(file){try{const j=JSON.parse(await file.text());if(j.app!=='recordatorio-pagos'||!j.S||!j.S.items)throw 0;S=j.S;save();render();toast('Copia restaurada')}catch(e){toast('Ese archivo no es una copia de esta app')}}
+
+/* eventos */
+document.addEventListener('click',async ev=>{
+  const b=ev.target.closest('button,[data-close]');if(!b)return;const ds=b.dataset;
+  if(ds.tab){view.tab=ds.tab;try{localStorage.setItem('rp_tab',ds.tab)}catch(e){}render()}
+  else if(b.id==='prev'){view.ym--;render()}
+  else if(b.id==='next'){view.ym++;render()}
+  else if(b.id==='hoy'){view.ym=curYm;render()}
+  else if(b.id==='add'){if(ready)editForm(null)}
+  else if(ds.sug!=null)editForm(null,ds.sug);
+  else if(ds.do)step(ds.do);
+  else if(ds.open)detail(ds.open);
+  else if('close' in ds){if($('#box').dataset.key)saveAmt();close();$('#box').dataset.key='';render()}
+  else if(ds.ftab){readForm();form.tab=ds.ftab;drawForm()}
+  else if(ds.frep){readForm();form.repeat=ds.frep;drawForm()}
+  else if(b.id==='fSave'){readForm();if(!form.name){toast('Poné qué es');return}
+    if(form.id){const i=S.items.findIndex(x=>x.id===form.id);S.items[i]=form}else{form.id=uid();form.from=view.ym;S.items.push(form)}
+    view.tab=form.tab;close();save();render();toast('Guardado')}
+  else if(b.id==='fDel'){if(b.dataset.sure){const id=form.id;
+      if(form.repeat==='unico')S.items=S.items.filter(x=>x.id!==id);else{const it=S.items.find(x=>x.id===id);it.until=view.ym-1;if(it.until<(it.from??-1))S.items=S.items.filter(x=>x.id!==id)}
+      close();save();render();toast('Borrado desde este mes')}else{b.dataset.sure=1;b.textContent='¿Seguro? Tocá de nuevo'}}
+  else if(ds.step){saveAmt();step(ds.step);detail(ds.step)}
+  else if(ds.byme){saveAmt();const r=rec(ds.byme);r.byMe=iso(today);save();render();detail(ds.byme);toast('Anotado: lo pagaste vos')}
+  else if(ds.undo){const r=rec(ds.undo);delete r.paid;delete r.sent;delete r.byMe;save();render();detail(ds.undo)}
+  else if(ds.edit){saveAmt();$('#box').dataset.key='';editForm(S.items.find(x=>x.id===ds.edit))}
+  else if(ds.rmf!=null){const k=$('#box').dataset.key;const gone=rec(k).files.splice(+ds.rmf,1)[0];gone&&fdel(gone.id);save();render();detail(k)}
+  else if(b.id==='cSave'){const u=$('#cU').value.trim().replace(/\/+$/,''),k=$('#cK').value.trim();if(!/^https:\/\//.test(u)||!k){toast('Revisá los dos datos');return}localStorage.setItem('rp_cfg',JSON.stringify({url:u,key:k}));location.reload()}
+  else if(b.id==='lUp'){ev.preventDefault();const e=$('#lE').value.trim(),p=$('#lP').value;if(!e||p.length<6){$('#lMsg').textContent='Poné tu mail y una contraseña de 6 o más letras.';return}$('#lMsg').textContent='Creando…';const {data,error}=await sb.auth.signUp({email:e,password:p,options:{emailRedirectTo:location.href.split('#')[0]}});$('#lMsg').textContent=error?'No se pudo: '+error.message:data.session?'':'Listo. Te mandamos un mail: tocá el link para confirmar y después entrá acá.'}
+  else if(b.id==='out'){await sb.auth.signOut();location.reload()}
+  else if(ds.view){viewFile(ds.view)}
+  else if(ds.share){shareFile(ds.share)}
+  else if(b.id==='bak'){backup()}
+  else if(b.id==='copy'){const m=msgPapa();if(navigator.share){try{await navigator.share({text:m});return}catch(e){if(e&&e.name==='AbortError')return}}try{await navigator.clipboard.writeText(m);toast('Copiado, pegalo en WhatsApp')}catch(e){open('<div class="hd"><h2>Mensaje para papá</h2><button class="ib" data-close aria-label="Cerrar">×</button></div><textarea readonly>'+esc(m)+'</textarea><p class="note">Seleccioná el texto y copialo.</p>')}}
+});
+$('#md').addEventListener('click',e=>{if(e.target.id==='md'){if($('#box').dataset.key)saveAmt();close();$('#box').dataset.key='';render()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#md').classList.contains('on')){if($('#box').dataset.key)saveAmt();close();$('#box').dataset.key='';render()}});
+function saveAmt(){const k=$('#box').dataset.key,i=$('#dAmt');if(!k||!i)return;const x=findX(k);if(!x)return;const v=i.value.replace(/\./g,'').replace(',','.');const n=v===''?null:+v;if(Number.isNaN(n))return;if(n!==x.amount){if(n===(x.it.amount??null))delete rec(k).amount;else rec(k).amount=n;save()}}
+document.addEventListener('change',async e=>{
+  if(e.target.id==='rest'){const f=e.target.files[0];if(f)restore(f);e.target.value='';return}
+  if(e.target.id!=='dFile')return;const file=e.target.files[0];if(!file)return;const k=$('#box').dataset.key;
+  try{const id=uid()+uid();await fput(id,file);const r=rec(k);(r.files=r.files||[]).push({id,name:file.name.slice(0,60)});save();render();detail(k);toast('Adjuntado')}
+  catch(err){toast('No se pudo adjuntar el archivo')}
+});
+
+document.addEventListener('submit',async ev=>{if(ev.target.id!=='login')return;ev.preventDefault();$('#lMsg').textContent='Entrando…';const {error}=await sb.auth.signInWithPassword({email:$('#lE').value.trim(),password:$('#lP').value});if(error)$('#lMsg').textContent=/confirm/i.test(error.message)?'Primero confirmá tu mail con el link que te llegó.':'Mail o contraseña incorrectos.'});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&ready)pull()});
+window.addEventListener('online',()=>{if(ready)push()});
+(async()=>{
+  const c=CFG();
+  if(window.supabase&&c.url&&c.key){
+    sb=window.supabase.createClient(c.url,c.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+    const {data}=await sb.auth.getSession();
+    if(data&&data.session){user=data.session.user;$('#add').style.display='';start()}else gate();
+    sb.auth.onAuthStateChange((evn,ses)=>{if(ses&&!ready){user=ses.user;$('#add').style.display='';start()}});
+  }else gate();
+})();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body></html>
